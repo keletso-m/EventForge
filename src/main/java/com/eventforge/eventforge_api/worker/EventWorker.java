@@ -9,7 +9,7 @@ import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.DeleteMessageRequest;
 import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
-
+import software.amazon.awssdk.services.sqs.model.ChangeMessageVisibilityRequest;
 import java.util.List;
 import java.util.UUID;
 
@@ -78,41 +78,43 @@ public class EventWorker {
     private void processMessage(Message message) {
         UUID eventId = UUID.fromString(message.body());
 
-        eventRepository.findById(eventId).ifPresent(event -> {
+        int claimed = eventRepository.claim(eventId, EventStatus.PROCESSING,
+                List.of(EventStatus.PENDING, EventStatus.RETRYING));
 
-            // idempotency guard
-            if (event.getStatus() == EventStatus.COMPLETED || event.getStatus() == EventStatus.FAILED) {
-                System.out.println("Skipping already-processed event: " + eventId + " (status: " + event.getStatus() + ")");
-                deleteFromQueue(message);
-                return;
-            }
-
-            try {
-                event.setStatus(EventStatus.PROCESSING);
-                eventRepository.save(event);
-
-                System.out.println("Processing event: " + event.getId() + " (" + event.getType() + ") - attempt " + (event.getAttemptCount() + 1));
-
-                if ("test.failure".equals(event.getType())) {
-                    throw new RuntimeException("Simulated processing failure");
+        if (claimed == 0) {
+            // not claimable: delete only if it's truly finished, otherwise leave it for redelivery
+            eventRepository.findById(eventId).ifPresent(ev -> {
+                if (ev.getStatus() == EventStatus.COMPLETED || ev.getStatus() == EventStatus.FAILED) {
+                    System.out.println("Skipping already-processed event: " + eventId);
+                    deleteFromQueue(message);
                 }
+            });
+            return;
+        }
 
-                event.setStatus(EventStatus.COMPLETED);
-                eventRepository.save(event);
+        Event event = eventRepository.findById(eventId).orElseThrow();
 
-                deleteFromQueue(message);
+        try {
+            System.out.println("Processing event: " + event.getId() + " (" + event.getType() + ") - attempt " + (event.getAttemptCount() + 1));
 
-            } catch (Exception e) {
-                int attempts = event.getAttemptCount() + 1;
-                event.setAttemptCount(attempts);
-                event.setStatus(EventStatus.RETRYING);
-                eventRepository.save(event);
-
-                System.out.println("Failed to process event " + eventId + " (attempt " + attempts + "): " + e.getMessage());
-                // Message intentionally NOT deleted. SQS's redrive policy owns
-
+            if ("test.failure".equals(event.getType())) {
+                throw new RuntimeException("Simulated processing failure");
             }
-        });
+
+            event.setStatus(EventStatus.COMPLETED);
+            eventRepository.save(event);
+            deleteFromQueue(message);
+
+        } catch (Exception e) {
+            int attempts = event.getAttemptCount() + 1;
+            event.setAttemptCount(attempts);
+            event.setStatus(EventStatus.RETRYING);
+            eventRepository.save(event);
+
+            applyBackoff(message, attempts);
+
+            System.out.println("Failed to process event " + eventId + " (attempt " + attempts + "): " + e.getMessage());
+        }
     }
 
     private void deleteFromQueue(Message message) {
@@ -121,4 +123,14 @@ public class EventWorker {
                 .receiptHandle(message.receiptHandle())
                 .build());
     }
+
+    private void applyBackoff(Message message, int attempts) {
+        int delay = (int) Math.min(300, 5 * Math.pow(2, attempts - 1)); // 5s, 10s, 20s...
+        sqsClient.changeMessageVisibility(ChangeMessageVisibilityRequest.builder()
+                .queueUrl(QUEUE_URL)
+                .receiptHandle(message.receiptHandle())
+                .visibilityTimeout(delay)
+                .build());
+    }
+
 }

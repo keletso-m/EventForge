@@ -11,6 +11,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/events")
+@CrossOrigin(origins = "http://localhost:4200")
 public class EventController {
 
     private final EventRepository eventRepository;
