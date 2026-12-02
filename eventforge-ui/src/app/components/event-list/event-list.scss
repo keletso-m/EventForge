@@ -1,0 +1,10 @@
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid #ddd; }
+.id { font-family: monospace; color: #888; }
+.error { color: #b00020; }
+.badge { padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; color: #fff; }
+.pending { background: #757575; }
+.processing { background: #1976d2; }
+.completed { background: #2e7d32; }
+.retrying { background: #ed6c02; }
+.failed { background: #c62828; }

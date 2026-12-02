@@ -1,1 +1,22 @@
-<p>event-list works!</p>
+<h2>Events</h2>
+@if (error()) {
+  <p class="error">Can't reach the API on port 8081</p>
+}
+<table>
+  <thead>
+    <tr><th>Type</th><th>Status</th><th>Attempts</th><th>Created</th><th>ID</th></tr>
+  </thead>
+  <tbody>
+    @for (e of events(); track e.id) {
+      <tr>
+        <td>{{ e.type }}</td>
+        <td><span [class]="'badge ' + e.status.toLowerCase()">{{ e.status }}</span></td>
+        <td>{{ e.attemptCount }}</td>
+        <td>{{ e.createdAt | date: 'mediumTime' }}</td>
+        <td class="id">{{ e.id.slice(0, 8) }}</td>
+      </tr>
+    } @empty {
+      <tr><td colspan="5">No events yet</td></tr>
+    }
+  </tbody>
+</table>
