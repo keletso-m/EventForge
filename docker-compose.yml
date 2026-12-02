@@ -24,6 +24,44 @@ services:
       - "4566:4566"
     volumes:
       - ./localstack-init:/etc/localstack/init/ready.d
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    image: eventforge-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    environment: &app-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/eventforge
+      EVENTFORGE_SQS_ENDPOINT: http://localstack:4566
+      EVENTFORGE_SQS_QUEUE_URL: http://localstack:4566/000000000000/events-queue
+      EVENTFORGE_SQS_DLQ_URL: http://localstack:4566/000000000000/events-dlq
+      EVENTFORGE_WORKER_ENABLED: "false"
+    ports:
+      - "8081:8081"
+
+  worker:
+    image: eventforge-api
+    depends_on:
+      - api
+    environment:
+      <<: *app-env
+      EVENTFORGE_WORKER_ENABLED: "true"
+
+  ui:
+    build: ./eventforge-ui
+    image: eventforge-ui
+    depends_on:
+      - api
+    ports:
+      - "4200:80"
 
 volumes:
   pgdata:
