@@ -19,6 +19,7 @@ services:
     image: localstack/localstack
     environment:
       SERVICES: sqs
+      LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN}
     ports:
       - "4566:4566"
     volumes:
