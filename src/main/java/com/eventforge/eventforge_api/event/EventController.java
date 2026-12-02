@@ -1,5 +1,6 @@
 package com.eventforge.eventforge_api.event;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -11,14 +12,15 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/events")
-@CrossOrigin(origins = "http://localhost:4200")
+@CrossOrigin(origins = "${eventforge.cors.allowed-origin}")
 public class EventController {
 
     private final EventRepository eventRepository;
     private final SqsClient sqsClient;
 
-    private static final String QUEUE_URL =
-            "http://sqs.us-east-1.localhost.localstack.cloud:4566/000000000000/events-queue";
+    @Value("${eventforge.sqs.queue-url}")
+    private String queueUrl;
+
 
     public EventController(EventRepository eventRepository, SqsClient sqsClient) {
         this.eventRepository = eventRepository;
@@ -31,7 +33,7 @@ public class EventController {
         Event saved = eventRepository.save(event);
 
         sqsClient.sendMessage(SendMessageRequest.builder()
-                .queueUrl(QUEUE_URL)
+                .queueUrl(queueUrl)
                 .messageBody(saved.getId().toString())
                 .build());
 

@@ -1,5 +1,7 @@
 package com.eventforge.eventforge_api.worker;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import com.eventforge.eventforge_api.event.Event;
 import com.eventforge.eventforge_api.event.EventRepository;
 import com.eventforge.eventforge_api.event.EventStatus;
@@ -14,12 +16,15 @@ import java.util.List;
 import java.util.UUID;
 
 @Component
+@ConditionalOnProperty(name = "eventforge.worker.enabled", havingValue = "true")
 public class EventWorker {
 
-    private static final String QUEUE_URL =
-            "http://sqs.us-east-1.localhost.localstack.cloud:4566/000000000000/events-queue";
-    private static final String DLQ_URL =
-            "http://sqs.us-east-1.localhost.localstack.cloud:4566/000000000000/events-dlq";
+    @Value("${eventforge.sqs.queue-url}")
+    private String queueUrl;
+
+    @Value("${eventforge.sqs.dlq-url}")
+    private String dlqUrl;
+
 
     private final SqsClient sqsClient;
     private final EventRepository eventRepository;
@@ -36,7 +41,7 @@ public class EventWorker {
     public void pollQueue() {
         List<Message> messages = sqsClient.receiveMessage(
                 ReceiveMessageRequest.builder()
-                        .queueUrl(QUEUE_URL)
+                        .queueUrl(queueUrl)
                         .maxNumberOfMessages(5)
                         .waitTimeSeconds(2)
                         .build()
@@ -53,7 +58,7 @@ public class EventWorker {
     public void pollDeadLetterQueue() {
         List<Message> messages = sqsClient.receiveMessage(
                 ReceiveMessageRequest.builder()
-                        .queueUrl(DLQ_URL)
+                        .queueUrl(dlqUrl)
                         .maxNumberOfMessages(5)
                         .waitTimeSeconds(2)
                         .build()
@@ -69,7 +74,7 @@ public class EventWorker {
             });
 
             sqsClient.deleteMessage(DeleteMessageRequest.builder()
-                    .queueUrl(DLQ_URL)
+                    .queueUrl(dlqUrl)
                     .receiptHandle(message.receiptHandle())
                     .build());
         }
@@ -119,7 +124,7 @@ public class EventWorker {
 
     private void deleteFromQueue(Message message) {
         sqsClient.deleteMessage(DeleteMessageRequest.builder()
-                .queueUrl(QUEUE_URL)
+                .queueUrl(queueUrl)
                 .receiptHandle(message.receiptHandle())
                 .build());
     }
@@ -127,7 +132,7 @@ public class EventWorker {
     private void applyBackoff(Message message, int attempts) {
         int delay = (int) Math.min(300, 5 * Math.pow(2, attempts - 1)); // 5s, 10s, 20s...
         sqsClient.changeMessageVisibility(ChangeMessageVisibilityRequest.builder()
-                .queueUrl(QUEUE_URL)
+                .queueUrl(queueUrl)
                 .receiptHandle(message.receiptHandle())
                 .visibilityTimeout(delay)
                 .build());
