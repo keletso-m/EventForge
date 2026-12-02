@@ -1,1 +1,11 @@
-<p>event-form works!</p>
+<h2>Submit event</h2>
+<select [(ngModel)]="type">
+  @for (t of types; track t) {
+    <option [value]="t">{{ t }}</option>
+  }
+</select>
+<textarea [(ngModel)]="payloadText" rows="3"></textarea>
+<button type="button" (click)="submit()">Send</button>
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}

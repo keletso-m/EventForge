@@ -1,0 +1,4 @@
+:host { display: block; margin-bottom: 2rem; }
+select, textarea, button { display: block; margin: 0.5rem 0; font: inherit; }
+textarea { width: 100%; max-width: 30rem; font-family: monospace; }
+.error { color: #b00020; }
