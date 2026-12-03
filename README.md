@@ -1,5 +1,7 @@
 # EventForge
 
+[![CI](https://github.com/keletso-m/EventForge/actions/workflows/ci.yml/badge.svg)](https://github.com/keletso-m/EventForge/actions/workflows/ci.yml)
+
 **How do distributed systems reliably process work?**
 
 EventForge is an event-driven system that demonstrates reliable asynchronous processing: durable storage, queue-based decoupling, independent workers, idempotency, exponential-backoff retries, and a dead-letter queue.
